@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Head, Tabs, Query, Reference, useAcademy, apiHeaders } from "./ui";
+import { Head, Tabs, Query, Reference, useAcademy } from "./ui";
 import { resources } from "./data/resources";
 import { lessons, getLesson } from "./data/curriculum";
 import { CheckCircle2, BookOpen, X } from "lucide-react";
@@ -30,19 +30,9 @@ export function Collections({ type }: { type: number }) {
   const all = i ? resources : lessons,
     visible = rows.filter((x) => x.kind === types[i]);
   async function reload() {
-    try {
-      const res = await fetch("/api/catalog");
-      if (res.status === 401) return;
-      if (!res.ok) throw Error();
-      const data = (await res.json()) as {
-        admin: boolean;
-        collections: Collection[];
-      };
-      load(data.collections);
-      mod(data.admin);
-    } catch {
-      error("Could not load collections. Try again later.");
-    }
+    // Static deployment: no shared collections backend.
+    load([]);
+    mod(false);
   }
   useEffect(() => {
     void reload();
@@ -51,14 +41,7 @@ export function Collections({ type }: { type: number }) {
     wait(true);
     error("");
     try {
-      const res = await fetch("/api/catalog", {
-        method: "PUT",
-        body: JSON.stringify(edit),
-        headers: apiHeaders,
-      });
-      if (!res.ok) throw Error();
-      draft(null);
-      await reload();
+      throw Error("Saving collections is unavailable on this static site.");
     } catch {
       error(
         "Unable to save this collection. Review the title and selected entries.",

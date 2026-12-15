@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Head, Tabs, apiHeaders, saveFile } from "./ui";
+import { Head, Tabs, saveFile } from "./ui";
 import type { Post } from "./model";
 const topics = ["Discussion", "Research", "Project", "Contact"];
 const faq = [
@@ -68,60 +68,16 @@ export function Community({ initial }: { initial: string }) {
     [access, allow] = useState(false);
   const kind = topics[i];
   async function refresh() {
-    try {
-      const res = await fetch("/api/community", { cache: "no-store" });
-      if (!res.ok) {
-        err(
-          res.status === 401
-            ? "Sign in on the hosted site to submit content. You can download a draft here."
-            : "Unable to load submissions.",
-        );
-        return;
-      }
-      const data = (await res.json()) as { admin: boolean; rows: Post[] };
-      load(data.rows);
-      mod(data.admin);
-      allow(true);
-      err("");
-    } catch {
-      err("Unable to load submissions.");
-    }
+    // Static deployment: submissions are not stored online.
+    err(
+      "Online submissions are not available on this site. You can download a draft here.",
+    );
   }
   useEffect(() => {
     void refresh();
   }, []);
-  async function send(data: object, method = "POST") {
-    busy(true);
-    msg("");
-    try {
-      const res = await fetch("/api/community", {
-        method,
-        headers: apiHeaders,
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) {
-        msg(
-          ((await res.json()) as { error?: string }).error ||
-            "Request declined. Check your access and try again.",
-        );
-        return;
-      }
-      if (method === "POST") {
-        msg(
-          i === 3
-            ? "Message delivered to the private owner inbox."
-            : "Submitted for owner review.",
-        );
-        write("");
-        name("");
-        reply("");
-      }
-      await refresh();
-    } catch {
-      msg("Unable to confirm submission. Refresh to review your entries.");
-    } finally {
-      busy(false);
-    }
+  async function send(_data: object, _method = "POST") {
+    msg("Online submissions are not available on this site. Download a draft instead.");
   }
   const filter = rows.filter((r) => r.kind === kind),
     choose = (n: number) => {

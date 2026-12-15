@@ -22,10 +22,6 @@ import {
 import { empty, type Profile } from "./model";
 import { core, levels } from "./data/curriculum";
 import { resources, type Resource } from "./data/resources";
-export const apiHeaders = {
-  "Content-Type": "application/json",
-  "X-Vehiclesec": "1",
-};
 export const useProfile = () => {
   const [p, set] = useState(empty),
     [sync, status] = useState("Connecting"),
@@ -37,35 +33,18 @@ export const useProfile = () => {
     busy = useRef(false);
   useEffect(() => {
     let alive = true;
-    fetch("/api/progress", { cache: "no-store" })
-      .then(async (r) => {
-        if (!alive) return;
-        if (r.status === 401) {
-          mode.current = "local";
-          status("On this device");
-          const d =
-            JSON.parse(localStorage.getItem("vs-academy") || "null") || empty;
-          set(d);
-          last.current = d;
-        } else if (r.ok) {
-          const { version, data } = (await r.json()) as {
-            version: number;
-            data: Profile;
-          };
-          ver.current = version;
-          mode.current = "cloud";
-          status("Synced");
-          set(data);
-          last.current = data;
-        } else throw Error();
-      })
-      .catch(() => {
-        mode.current = "error";
-        status("Unable to load progress");
-      })
-      .finally(() => {
-        if (alive) ready(true);
-      });
+    if (!alive) return;
+    mode.current = "local";
+    status("On this device");
+    try {
+      const d =
+        JSON.parse(localStorage.getItem("vs-academy") || "null") || empty;
+      set(d);
+      last.current = d;
+    } catch {
+      status("Unable to load progress");
+    }
+    ready(true);
     return () => {
       alive = false;
     };
@@ -84,35 +63,6 @@ export const useProfile = () => {
         : {}),
     }));
   }
-  async function flush() {
-    if (busy.current) return;
-    busy.current = true;
-    try {
-      while (last.current !== pending.current) {
-        const data = pending.current;
-        status("Saving…");
-        const res = await fetch("/api/progress", {
-          method: "PUT",
-          headers: apiHeaders,
-          body: JSON.stringify({ version: ver.current, data }),
-          keepalive: JSON.stringify(data).length < 48000,
-        });
-        if (res.status === 409) {
-          status("Updated in another tab. Reload to continue.");
-          mode.current = "conflict";
-          break;
-        }
-        if (!res.ok) throw Error();
-        ver.current = ((await res.json()) as { version: number }).version;
-        last.current = data;
-        status("Synced");
-      }
-    } catch {
-      status("Save failed. Retry from Dashboard.");
-    } finally {
-      busy.current = false;
-    }
-  }
   useEffect(() => {
     if (!loaded || p === last.current) return;
     pending.current = p;
@@ -123,7 +73,7 @@ export const useProfile = () => {
       } catch {
         status("Device storage full");
       }
-    } else if (mode.current === "cloud") void flush();
+    }
   }, [p, loaded]);
   const next = core.find((l) => !p.done.includes(l.id)) || core[0];
   return {
@@ -132,7 +82,7 @@ export const useProfile = () => {
     next,
     loaded,
     sync,
-    retry: () => (mode.current === "cloud" ? flush() : location.reload()),
+    retry: () => location.reload(),
   };
 };
 export const Context = createContext<ReturnType<typeof useProfile>>(null!);
